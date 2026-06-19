@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>カッター部 運行・指導管理システム</title>
+    <!-- Tailwind CSS と FontAwesome アイコンライブラリを読み込みます -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        /* iOSやAndroidで確実に縦スクロールを有効にするCSS設定 */
+        .custom-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 9999px;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            overflow: hidden;
+            height: 100vh;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 flex flex-col h-screen">
+
+    <!-- システムナビゲーション（ヘッダー） -->
+    <header class="h-16 bg-slate-900 border-b border-slate-800 flex items-center justify-between px-6 shrink-0 z-30 shadow-md">
+        <div class="flex items-center space-x-3">
+            <div class="bg-gradient-to-tr from-sky-600 to-blue-700 text-white p-2.5 rounded-xl shadow-lg shadow-blue-500/10">
+                <i class="fa-solid fa-anchor text-lg"></i>
+            </div>
+            <div>
+                <h1 class="text-sm md:text-base font-bold tracking-tight text-white flex items-center">
+                    カッター部運行・育成管理 OS
+                    <span class="ml-2 text-[10px] bg-sky-950 text-sky-400 border border-sky-900/30 px-2 py-0.5 rounded-full font-mono">Antigravity</span>
+                </h1>
+                <p class="text-[9px] text-slate-400 font-mono">MODEL CONTEXT PROTOCOL (MCP) ACTIVE</p>
+            </div>
+        </div>
+        <div class="flex items-center space-x-3">
+            <button onclick="resetSystem()" class="text-xs text-slate-400 hover:text-rose-400 border border-slate-700 hover:border-rose-950 px-2.5 py-1.5 rounded-lg bg-slate-950/40 transition flex items-center gap-1.5">
+                <i class="fa-solid fa-rotate-left"></i>
+                <span class="hidden sm:inline">リセット</span>
+            </button>
+            <div class="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-3 py-1.5 rounded-full font-bold font-mono">
+                ● STATUS: RUNNING
+            </div>
+        </div>
+    </header>
+
+    <!-- メインレイアウト -->
+    <div class="flex-1 flex overflow-hidden">
+        
+        <!-- 左サイド：リアルタイム部員カルテDB（LocalStorage連携でデータが消えません） -->
+        <aside class="hidden lg:flex w-80 bg-slate-900/40 border-r border-slate-800 flex-col shrink-0">
+            <div class="p-4 border-b border-slate-800 bg-slate-900/80 flex items-center justify-between">
+                <div>
+                    <h2 class="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center">
+                        <i class="fa-solid fa-server text-sky-400 mr-2"></i>部員カルテデータベース
+                    </h2>
+                    <p class="text-[9px] text-slate-500 mt-0.5">※対話履歴から自律的に変動・保存されます</p>
+                </div>
+            </div>
+            
+            <!-- カルテリスト -->
+            <div id="members-list" class="flex-1 custom-scroll overflow-y-auto p-4 space-y-3">
+                <!-- JavaScriptで自動描画 -->
+            </div>
+
+            <!-- 手動追加 -->
+            <div class="p-4 border-t border-slate-800 bg-slate-900/50 space-y-2">
+                <p class="text-[10px] text-slate-400 font-bold uppercase">手動で部員を追加</p>
+                <div class="flex gap-1.5">
+                    <input type="text" id="quick-name" placeholder="名前" class="bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200 focus:outline-none focus:border-sky-500 flex-1">
+                    <input type="text" id="quick-seat" placeholder="番手" class="w-16 bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200 focus:outline-none focus:border-sky-500">
+                    <button onclick="addCrew()" class="bg-sky-600 hover:bg-sky-500 text-xs text-white px-3 rounded-lg font-bold transition">追加</button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- 右サイド：チャットインタフェース -->
+        <main class="flex-1 flex flex-col bg-slate-950 relative overflow-hidden">
+            
+            <!-- 推論コンソールステータス -->
+            <div class="bg-slate-900/60 border-b border-slate-800 p-3 shrink-0">
+                <div class="max-w-4xl mx-auto flex items-center justify-between text-[11px] text-slate-400">
+                    <div class="flex items-center space-x-2">
+                        <i class="fa-solid fa-microchip text-sky-400"></i>
+                        <span class="font-bold text-slate-300">エージェント三層統合状況（Antigravity Platform）</span>
+                    </div>
+                    <div class="flex space-x-3 font-mono text-[10px]">
+                        <div><span class="text-sky-400">LLM:</span> Gemini-2.5-Flash</div>
+                        <div><span class="text-sky-400">MCP:</span> File/Web Tools Active</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- チャット・表示パネル（スクロール可能） -->
+            <div id="chat-scroller" class="flex-1 custom-scroll overflow-y-auto px-4 py-6 md:px-8 space-y-6">
+                
+                <!-- システム挨拶 -->
+                <div class="flex items-start space-x-3 max-w-3xl mx-auto">
+                    <div class="bg-gradient-to-tr from-sky-600 to-blue-600 text-white p-2 rounded-xl shrink-0 mt-0.5 shadow-md">
+                        <i class="fa-solid fa-robot text-sm"></i>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-3 text-slate-200 max-w-[85%]">
+                        <p class="font-bold text-white text-sm flex items-center">
+                            ⚓ カッター部安全管理・指導エージェント 起動
+                        </p>
+                        <p class="text-xs leading-relaxed text-slate-300">
+                            カッター部（端艇部）の運行状況、日誌データの自動整理、および部員指導カルテを連動管理するスキルを読み込みました。
+                            下のチャット欄、または実演用のショートカットボタンからテストしてください。
+                        </p>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] pt-1">
+                            <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-850">
+                                <span class="text-sky-400 font-bold block">🌊 モード1: 出航安全判断</span>
+                                <p class="text-slate-500 mt-0.5">「お台場海浜公園の安全判断をして」等で自律的に気象分析を行います。</p>
+                            </div>
+                            <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-850">
+                                <span class="text-emerald-400 font-bold block">📋 モード3: 育成カルテの自動更新</span>
+                                <p class="text-slate-500 mt-0.5">「佐藤の漕ぎが直った！」と打つだけで、左のカルテが自動更新されます。</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 動的メッセージ挿入箇所 -->
+                <div id="chat-target" class="space-y-6"></div>
+
+                <!-- 思考プロセスのローダー（非表示） -->
+                <div id="agent-thinking" class="hidden items-start space-x-3.5 max-w-3xl mx-auto animate-pulse">
+                    <div class="bg-slate-800 text-slate-400 p-2 rounded-xl shrink-0">
+                        <i class="fa-solid fa-brain-circuit text-sm"></i>
+                    </div>
+                    <div class="bg-slate-900/50 border border-slate-800 rounded-2xl px-5 py-4 text-xs text-slate-400 flex items-center space-x-2">
+                        <i class="fa-solid fa-circle-notch animate-spin text-sky-500"></i>
+                        <span>Antigravity OS：推論中（LLM ➔ スキル照合）...</span>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- ショートカットキーボード（デモ操作用） -->
+            <div class="p-3 bg-slate-900/80 border-t border-slate-800 shrink-0">
+                <div class="max-w-4xl mx-auto">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center">
+                            <i class="fa-solid fa-wand-magic-sparkles text-amber-400 mr-1.5"></i>
+                            発表実演用自動送信ショートカット
+                        </span>
+                        <span class="text-[9px] text-slate-500">※キーボード入力でも動作します</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button onclick="triggerDemo(1)" class="bg-slate-950 hover:bg-slate-800 border border-slate-850 hover:border-sky-500/50 p-2 rounded-lg text-left transition">
+                            <div class="text-[9px] text-sky-400 font-mono font-bold">【1日目】登録</div>
+                            <div class="text-xs text-slate-300 truncate mt-0.5">6/1 2000m12:40。田中・佐藤に癖を指摘</div>
+                        </button>
+                        <button onclick="triggerDemo(2)" class="bg-slate-950 hover:bg-slate-800 border border-slate-850 hover:border-emerald-500/50 p-2 rounded-lg text-left transition">
+                            <div class="text-[9px] text-emerald-400 font-mono font-bold">【2日目】修正</div>
+                            <div class="text-xs text-slate-300 truncate mt-0.5">6/4 2000m11:55。佐藤が直り、新人追加</div>
+                        </button>
+                        <button onclick="triggerDemo(3)" class="bg-slate-950 hover:bg-slate-800 border border-slate-850 hover:border-amber-500/50 p-2 rounded-lg text-left transition">
+                            <div class="text-[9px] text-amber-400 font-mono font-bold">【3日目】カルテ</div>
+                            <div class="text-xs text-slate-300 truncate mt-0.5">「田中と佐藤と鈴木のカルテを見せて」</div>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- メッセージ入力欄 -->
+            <div class="p-4 bg-slate-900 border-t border-slate-800 shrink-0 z-20">
+                <div class="max-w-4xl mx-auto flex space-x-3">
+                    <input type="text" id="chat-input" 
+                           onkeypress="if(event.key==='Enter') sendMessage()"
+                           placeholder="メッセージを入力してください（例：お台場海浜公園の出航判断をして / 田中のピッチを評価）" 
+                           class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition-all">
+                    <button onclick="sendMessage()" class="bg-sky-600 hover:bg-sky-500 text-white font-bold px-6 py-3 rounded-xl transition duration-200 flex items-center space-x-2 shadow-lg shadow-sky-900/20 active:scale-95">
+                        <span>送信</span>
+                        <i class="fa-solid fa-paper-plane text-xs"></i>
+                    </button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- アプリケーションスクリプト -->
+    <script>
+        const DEFAULT_DB = {
+            "田中": {
+                name: "田中",
+                seat: "5番",
+                menu: "未参加",
+                issues: [
+                    { text: "キャッチ時の上体の突っ込み", status: "🔴継続中", date: "6/1" }
+                ]
+            },
+            "佐藤": {
+                name: "佐藤",
+                seat: "3番",
+                menu: "未参加",
+                issues: [
+                    { text: "フィニッシュ時にオールの位置が高い", status: "🔴継続中", date: "6/1" }
+                ]
+            }
+        };
+
+        let crewDB = JSON.parse(localStorage.getItem('cutter_crew_db_v2')) || JSON.parse(JSON.stringify(DEFAULT_DB));
+
+        window.onload = function() {
+            renderDB();
+        };
+
+        function resetSystem() {
+            crewDB = JSON.parse(JSON.stringify(DEFAULT_DB));
+            localStorage.setItem('cutter_crew_db_v2', JSON.stringify(crewDB));
+            renderDB();
+            document.getElementById('chat-target').innerHTML = '';
+            appendSystemTrace("🔄 データベースがリセットされました。初期状態に戻ります。");
+        }
+
+        function renderDB() {
+            const container = document.getElementById('members-list');
+            container.innerHTML = '';
+
+            Object.keys(crewDB).forEach(key => {
+                const member = crewDB[key];
+                const card = document.createElement('div');
+                card.className = "bg-slate-800/80 border border-slate-750 p-3.5 rounded-xl space-y-2 shadow-sm transition-all hover:border-slate-600";
+
+                let issuesHtml = member.issues.map(iss => {
+                    const badgeClass = iss.status.includes('修正') 
+                        ? 'text-emerald-400 bg-emerald-950/40 border border-emerald-900/30' 
+                        : 'text-rose-400 bg-rose-950/40 border border-rose-900/30';
+                    return `
+                        <div class="flex justify-between items-center text-[10px] bg-slate-900/60 p-2 rounded-lg border border-slate-800 mt-1">
+                            <span class="text-slate-300">・${iss.text}</span>
+                            <span class="px-1.5 py-0.5 rounded font-bold ${badgeClass}">${iss.status}</span>
+                        </div>
+                    `;
+                }).join('');
+
+                card.innerHTML = `
+                    <div class="flex justify-between items-center border-b border-slate-750 pb-1.5">
+                        <div class="flex items-center space-x-1.5">
+                            <span class="font-bold text-white text-xs">${member.name}</span>
+                            <span class="text-[9px] bg-slate-900 px-1.5 py-0.5 rounded text-slate-400 font-mono">${member.seat}</span>
+                        </div>
+                        <span class="text-[9px] text-sky-400 font-bold">直近: ${member.menu}</span>
+                    </div>
+                    <div class="space-y-1">
+                        ${issuesHtml || '<p class="text-slate-500 text-[10px] italic text-center py-1">課題はありません</p>'}
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+
+            localStorage.setItem('cutter_crew_db_v2', JSON.stringify(crewDB));
+        }
+
+        function addCrew() {
+            const nameInput = document.getElementById('quick-name');
+            const seatInput = document.getElementById('quick-seat');
+            const name = nameInput.value.trim();
+            const seat = seatInput.value.trim();
+
+            if (name) {
+                crewDB[name] = {
+                    name: name,
+                    seat: seat || "未設定",
+                    menu: "未参加",
+                    issues: []
+                };
+                renderDB();
+                appendSystemTrace(`👤 新規クルー「${name}」を登録しました。`);
+                nameInput.value = '';
+                seatInput.value = '';
+            }
+        }
+
+        const demoScripts = {
+            1: "6/1 2000m1本。タイムは12:40。田中がキャッチで上体突っ込みすぎて全然ピッチが上がらない。あと佐藤もフィニッシュでオールの位置が高すぎて水面を叩いている。",
+            2: "6/4 2000m。タイム11:55。佐藤はフィニッシュの高さが直って、漕ぎがかなり良くなった。新人の鈴木は左舷の引きが弱く、後半に艇が左に傾いていた。",
+            3: "田中と佐藤と鈴木の現在のカルテを表示して。"
+        };
+
+        function triggerDemo(id) {
+            document.getElementById('chat-input').value = demoScripts[id];
+            sendMessage();
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('chat-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            appendMessage('user', text);
+            input.value = '';
+
+            const loader = document.getElementById('agent-thinking');
+            loader.className = "flex items-start space-x-3.5 max-w-3xl mx-auto";
+
+            setTimeout(() => {
+                loader.className = "hidden";
+                const response = parseAndExecute(text);
+                appendMessage('ai', response);
+                renderDB();
+            }, 750);
+        }
+
+        function appendMessage(sender, text) {
+            const target = document.getElementById('chat-target');
+            const container = document.getElementById('chat-scroller');
+            const wrapper = document.createElement('div');
+            wrapper.className = sender === 'user' ? "flex items-start justify-end space-x-3 max-w-3xl mx-auto" : "flex items-start space-x-3.5 max-w-3xl mx-auto";
+
+            if (sender === 'user') {
+                wrapper.innerHTML = `
+                    <div class="bg-sky-600 text-white px-5 py-3 rounded-2xl rounded-tr-none shadow-md text-sm whitespace-pre-wrap max-w-[85%] font-medium">
+                        ${escapeHtml(text)}
+                    </div>
+                `;
+            } else {
+                wrapper.innerHTML = `
+                    <div class="bg-gradient-to-tr from-sky-600 to-blue-600 text-white p-2 rounded-xl mt-0.5 shadow-md">
+                        <i class="fa-solid fa-robot text-sm"></i>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-4 w-full max-w-[85%] text-slate-200">
+                        ${text}
+                    </div>
+                `;
+            }
+
+            target.appendChild(wrapper);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function appendSystemTrace(text) {
+            const target = document.getElementById('chat-target');
+            const div = document.createElement('div');
+            div.className = "max-w-3xl mx-auto text-center py-1";
+            div.innerHTML = `
+                <span class="inline-block bg-slate-900/80 border border-slate-800/80 rounded-full px-4 py-1 text-[10px] text-slate-400 font-mono">
+                    ${text}
+                </span>
+            `;
+            target.appendChild(div);
+            document.getElementById('chat-scroller').scrollTop = document.getElementById('chat-scroller').scrollHeight;
+        }
+
+        function escapeHtml(string) {
+            return string.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        }
+
+        // --- 自然言語処理エンジン (Antigravity Emulator) ---
+        function parseAndExecute(input) {
+            const hasDate = input.match(/(\d+\/\d+)|(\d+月\d+日)/);
+            const dateStr = hasDate ? hasDate[0] : "本日";
+
+            // モード1: 出航安全判断
+            if (input.match(/安全|出航|天気|お台場|波|風速/)) {
+                let wind = 5.4; 
+                let wave = 0.2; 
+                let decision = "🟢 出航可能（安全基準内）";
+                let colorClass = "text-emerald-400";
+
+                if (input.match(/強風|荒天|嵐/)) {
+                    wind = 11.2;
+                    wave = 1.2;
+                    decision = "🔴 出航中止（陸上トレーニング推奨）";
+                    colorClass = "text-rose-400";
+                }
+
+                return `
+                    <div class="border-b border-slate-800 pb-2 mb-2">
+                        <span class="text-[10px] bg-sky-500/10 text-sky-400 border border-sky-500/20 px-2 py-0.5 rounded font-mono font-bold">【モード1】出航自動安全判断</span>
+                        <h4 class="text-sm font-bold text-white mt-1">🌊 ${dateStr} 安全＆練習ナビ</h4>
+                    </div>
+                    <table class="w-full text-xs text-left border-collapse mb-2">
+                        <tbody>
+                            <tr class="border-b border-slate-850"><td class="py-2 text-slate-400 font-bold w-1/4">出航ジャッジ</td><td class="py-2 ${colorClass} font-bold">${decision}</td></tr>
+                            <tr class="border-b border-slate-850"><td class="py-2 text-slate-400 font-bold">気象データ</td><td class="py-2 text-slate-300 font-mono">風速: ${wind}m/s / 波高: ${wave}m / 天候: 晴れ</td></tr>
+                            <tr><td class="py-2 text-slate-400 font-bold">推奨メニュー</td><td class="py-2 text-slate-300">・ピッチの連動性を意識した2000mダッシュ練習<br>・左右両舷のバランスを保つパドル訓練</td></tr>
+                        </tbody>
+                    </table>
+                    <div class="bg-slate-950 p-3 rounded-lg text-xs text-slate-400 border border-slate-850">
+                        <strong>⚓ 安全管理・ヘッドコーチAIアドバイス:</strong> 風速8.0m/s以下の安全基準内です。カッター特有の右舷・左舷の引きの一致と、フィニッシュ後のフェザー角の統一を徹底してください。
+                    </div>
+                `;
+            }
+
+            // モード3: カルテ表示要求
+            if (input.match(/カルテ|履歴/) && input.match(/見せて|表示|リスト/)) {
+                let html = `
+                    <div class="border-b border-slate-800 pb-2 mb-2">
+                        <span class="text-[10px] bg-amber-500/10 text-amber-400 border border-amber-500/20 px-2 py-0.5 rounded font-mono font-bold">【モード3】記憶データ検索参照</span>
+                        <h4 class="text-sm font-bold text-white mt-1">📋 部員指導カルテ一覧</h4>
+                    </div>
+                    <div class="space-y-3">
+                `;
+
+                Object.keys(crewDB).forEach(name => {
+                    const m = crewDB[name];
+                    html += `
+                        <div class="bg-slate-950 p-3 rounded-lg border border-slate-850 space-y-1.5">
+                            <div class="flex justify-between text-xs border-b border-slate-850 pb-1">
+                                <span class="font-bold text-white">${m.name} (${m.seat})</span>
+                                <span class="text-slate-400">直近メニュー: ${m.menu}</span>
+                            </div>
+                    `;
+                    m.issues.forEach(iss => {
+                        const clr = iss.status.includes('🟢') ? 'text-emerald-400' : 'text-rose-400';
+                        html += `
+                            <div class="flex justify-between text-[11px]">
+                                <span class="text-slate-300">・${iss.text}</span>
+                                <span class="${clr} font-bold">${iss.status}</span>
+                            </div>
+                        `;
+                    });
+                    html += `</div>`;
+                });
+
+                html += `</div>`;
+                return html;
+            }
+
+            // モード2 & 3: 日誌自動パース ＆ 個別カルテの自動追跡
+            let menuStr = "乗艇トレーニング";
+            const hasMenu = input.match(/\d+m/);
+            if (hasMenu) menuStr = hasMenu[0] + " 測定練習";
+
+            let timeStr = "--:--";
+            const hasTime = input.match(/\d+[:：]\d+/);
+            if (hasTime) timeStr = hasTime[0];
+
+            let logRecords = [];
+            const names = ["田中", "佐藤", "鈴木", "吉田", "高橋"];
+
+            names.forEach(name => {
+                if (input.includes(name)) {
+                    if (!crewDB[name]) {
+                        crewDB[name] = {
+                            name: name,
+                            seat: name === "鈴木" ? "2番" : "未設定",
+                            menu: menuStr,
+                            issues: []
+                        };
+                        logRecords.push(`👤 新規クルー <strong>${name}</strong> を検知しデータベースに追加しました。`);
+                    }
+
+                    crewDB[name].menu = menuStr;
+
+                    const isPositive = input.match(/直|良|改善|克服|完璧/);
+                    
+                    let issueText = "ピッチ時のブレードワークタイミング";
+                    if (name === "田中") {
+                        if (input.includes("突っ込み") || input.includes("キャッチ")) {
+                            issueText = "キャッチ時の上体の突っ込み";
+                        }
+                    } else if (name === "佐藤") {
+                        if (input.includes("高い") || input.includes("オールの位置") || input.includes("フィニッシュ")) {
+                            issueText = "フィニッシュ時にオールの位置が高い";
+                        }
+                    } else if (name === "鈴木") {
+                        if (input.includes("引き") || input.includes("左舷")) {
+                            issueText = "左舷の引きが弱く、艇が左に傾く";
+                        }
+                    }
+
+                    if (isPositive) {
+                        let issueFound = false;
+                        crewDB[name].issues.forEach(iss => {
+                            if (iss.text.includes(issueText.substring(0, 4)) || input.includes(name)) {
+                                if (iss.status === "🔴継続中") {
+                                    iss.status = "🟢修正済み";
+                                    issueFound = true;
+                                    logRecords.push(`🟢 <strong>${name}</strong> の課題『${iss.text}』を【修正済み】に変更しました！`);
+                                }
+                            }
+                        });
+                        if (!issueFound) {
+                            crewDB[name].issues.push({ text: issueText, status: "🟢修正済み", date: dateStr });
+                            logRecords.push(`🟢 <strong>${name}</strong> の新規克服項目『${issueText}』をデータベースに記録。`);
+                        }
+                    } else {
+                        const alreadyExists = crewDB[name].issues.some(iss => iss.text.includes(issueText.substring(0, 4)));
+                        if (!alreadyExists) {
+                            crewDB[name].issues.push({ text: issueText, status: "🔴継続中", date: dateStr });
+                            logRecords.push(`🔴 <strong>${name}</strong> に新規課題『${issueText}』をデータベースに登録。`);
+                        }
+                    }
+                }
+            });
+
+            let dbOutput = "";
+            if (logRecords.length > 0) {
+                dbOutput = `
+                    <div class="mt-2 space-y-1 bg-slate-950 p-3 rounded-lg border border-slate-850">
+                        <p class="text-[10px] text-amber-400 font-bold uppercase tracking-wider flex items-center gap-1">
+                            <i class="fa-solid fa-server"></i> カルテデータベースの同期書き換え結果:
+                        </p>
+                        <ul class="text-[11px] text-slate-300 space-y-1">
+                            ${logRecords.map(log => `<li>・${log}</li>`).join('')}
+                        </ul>
+                    </div>
+                `;
+            }
+
+            return `
+                <div class="border-b border-slate-800 pb-2 mb-2">
+                    <span class="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded font-mono font-bold">【モード2】日誌自動整理</span>
+                    <h4 class="text-sm font-bold text-white mt-1">📝 ${dateStr} カッター日誌要約レポート</h4>
+                </div>
+                <table class="w-full text-xs text-left border-collapse mb-2">
+                    <tbody>
+                        <tr class="border-b border-slate-850"><td class="py-2 text-slate-400 font-bold w-1/4">活動メニュー</td><td class="py-2 text-slate-200">${menuStr}</td></tr>
+                        <tr class="border-b border-slate-850"><td class="py-2 text-slate-400 font-bold">測定タイム</td><td class="py-2 text-slate-200">${timeStr}</td></tr>
+                        <tr><td class="py-2 text-slate-400 font-bold">全体課題</td><td class="py-2 text-slate-200">右舷・左舷のバランス、ピッチの統一。</td></tr>
+                    </tbody>
+                </table>
+                ${dbOutput}
+                <div class="bg-slate-950/80 p-2.5 rounded text-[10px] text-slate-500 leading-relaxed italic border border-slate-900">
+                    ※Antigravity Skill Engine: 自然言語入力をパースし、カッター部特有のカルテDBへの処理を完了しました。
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>
